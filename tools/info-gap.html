@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Information Gap 工作單生成器</title><link rel="stylesheet" href="../assets/style.css">
+<style>
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button.on{background:var(--ink);color:#fff}
+.sheet{border:2px solid var(--ink);padding:18px 22px;margin-bottom:20px;background:#fff}
+.sheet h3{margin:0 0 4px}.sheet .role{display:inline-block;background:var(--accent);color:#fff;padding:0 10px;margin-right:8px}
+.sheet table td.blank{color:#bbb}.sheet .task{background:var(--soft);padding:8px 12px;font-size:.9rem;margin:8px 0 12px}
+.qs li{margin:4px 0}
+</style></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 05｜Information Gap 工作單生成器</h1></header>
+<main>
+<div class="howto">資訊差（Information Gap）活動：A、B 兩人各持有對方缺少的資訊，必須用中文提問、回答，才能完成表格。<br>
+<b>模式一</b>：把資訊整理成表格，直接排版成可列印的 A／B 工作單（免 AI）。<b>模式二</b>：貼上課文，產生讓 AI 自動設計資訊差活動的提示詞。</div>
+<div class="tabs no-print"><button class="on" id="tb1" onclick="tab(1)">模式一：直接產生工作單</button><button id="tb2" onclick="tab(2)">模式二：由課文產生 AI 提示詞</button></div>
+
+<div id="m1">
+<div class="grid no-print">
+<div class="card">
+  <label>活動標題</label><input type="text" id="title" value="">
+  <label>情境說明 <span class="hint">給學生看的任務說明</span></label><input type="text" id="scene">
+  <label>資訊表 <span class="hint">第一行為欄位名稱，其後每行一筆資料；用「｜」或 Tab 分隔（可直接從 Excel 貼上）</span></label>
+  <textarea id="data" style="min-height:160px"></textarea>
+  <div class="row">
+    <div><label>挖空方式</label><select id="mode"><option value="alt">交錯挖空（A、B 各缺一半）</option><option value="rand">隨機挖空</option></select></div>
+    <div><label>保留不挖空的欄位</label><select id="keep"><option value="1">第一欄（例如人名）</option><option value="0">不保留</option></select></div>
+  </div>
+  <label>提問句型 <span class="hint">用 {列} 代表第一欄內容、{欄} 代表欄位名稱</span></label>
+  <input type="text" id="qtpl" value="請問{列}的{欄}是什麼？">
+  <div class="btns"><button class="primary" onclick="build()">產生工作單</button><button onclick="demo()">載入示例</button><button onclick="window.print()">列印</button></div>
+</div>
+<div class="card"><h2>教師備註</h2>
+  <ul style="font-size:.9rem;padding-left:18px">
+    <li>A、B 兩張工作單的空格剛好互補，答案卷就是原始資訊表。</li>
+    <li>建議活動前先示範一次問答句型，活動中禁止看對方的紙。</li>
+    <li>列印時會自動隱藏輸入區，A、B 卷分頁印出，可直接剪開發給學生。</li>
+  </ul>
+  <p class="hint">提示：資料列的「第一欄」最好是人名、地點等主題，其他欄是要問的資訊。</p>
+</div></div>
+<div id="sheets" style="margin-top:20px"></div>
+</div>
+
+<div id="m2" style="display:none">
+<div class="grid"><div class="card">
+  <label>課文</label><textarea id="text" style="min-height:180px"></textarea>
+  <div class="row">
+    <div><label>程度</label><select id="lv"><option>入門級 A1</option><option selected>基礎級 A2</option><option>進階級 B1</option><option>高階級 B2</option></select></div>
+    <div><label>活動形式</label><select id="form"><option>表格填空（時間表、價目表、個人資料）</option><option>找不同（兩張相似圖片描述）</option><option>地圖問路</option><option>拼湊故事（A、B 各有一半情節）</option></select></div>
+  </div>
+  <label>必須使用的生詞或語法（選填）</label><input type="text" id="target">
+  <div class="btns"><button class="primary" onclick="prompt2()">產生提示詞</button><button onclick="demo2()">載入示例</button></div>
+</div>
+<div class="card"><h2>產出的提示詞</h2><pre class="out" id="out2"></pre><div class="btns"><button class="primary" onclick="copyText('out2')">複製提示詞</button></div></div>
+</div></div>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+function tab(n){document.getElementById('m1').style.display=n===1?'':'none';document.getElementById('m2').style.display=n===2?'':'none';
+  document.getElementById('tb1').classList.toggle('on',n===1);document.getElementById('tb2').classList.toggle('on',n===2);}
+function demo(){
+  document.getElementById('title').value='週末活動調查';
+  document.getElementById('scene').value='你和同學要一起整理大家的週末計畫。你的表格少了一些資訊，請問你的夥伴，把表格填完整。';
+  document.getElementById('data').value='姓名｜打算做什麼｜跟誰去｜什麼時候｜在哪裡\n王小明｜爬山｜朋友｜星期六早上｜陽明山\n李美華｜看電影｜男朋友｜星期六晚上｜信義區\n陳大衛｜打籃球｜同學｜星期天下午｜學校\n林安娜｜買東西｜媽媽｜星期天早上｜夜市';
+  build();
+}
+function parse(){
+  return val('data').split('\n').map(l=>l.split(/[｜|\t]/).map(s=>s.trim())).filter(r=>r.length>1&&r.some(Boolean));
+}
+function build(){
+  const rows=parse(); if(rows.length<2){toast('請至少輸入欄位名稱與一筆資料');return;}
+  const head=rows[0], body=rows.slice(1), keep=val('keep')==='1'?1:0;
+  // owner[r][c] = 'A' 代表 A 有這格資訊（B 缺），'B' 反之，'both' 兩人都有
+  const owner=body.map((r,ri)=>head.map((_,ci)=>{
+    if(ci<keep) return 'both';
+    if(val('mode')==='alt') return ((ri+ci)%2===0)?'A':'B';
+    return Math.random()<.5?'A':'B';
+  }));
+  const tpl=val('qtpl')||'請問{列}的{欄}是什麼？';
+  const sheet=(who)=>{
+    const qs=[];
+    const tr=body.map((r,ri)=>'<tr>'+head.map((_,ci)=>{
+      const o=owner[ri][ci];
+      if(o==='both'||o===who) return `<td>${esc(r[ci]||'')}</td>`;
+      qs.push(tpl.replace('{列}',r[0]||'').replace('{欄}',head[ci]));
+      return `<td class="blank">＿＿＿＿＿＿</td>`;
+    }).join('')+'</tr>').join('');
+    return `<div class="sheet ${who==='A'?'page-break':''}"><h3><span class="role">${who} 卷</span>${esc(val('title')||'資訊差活動')}</h3>
+      ${val('scene')?`<div class="task">${esc(val('scene'))}</div>`:''}
+      <table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${tr}</table>
+      <p style="margin:14px 0 4px"><b>你需要問的問題：</b></p><ol class="qs">${qs.map(q=>`<li>${esc(q)}</li>`).join('')}</ol>
+      <p class="hint">回答句型：○○打算⋯／他跟○○一起去⋯／我不知道，你知道嗎？</p></div>`;
+  };
+  document.getElementById('sheets').innerHTML=sheet('A')+sheet('B')+
+    `<div class="sheet no-print"><h3>答案卷（教師用）</h3><table><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${body.map(r=>'<tr>'+head.map((_,i)=>`<td>${esc(r[i]||'')}</td>`).join('')+'</tr>').join('')}</table></div>`;
+}
+function demo2(){document.getElementById('text').value='小明這個週末打算去爬山。他星期六早上七點要跟朋友在捷運站見面，然後一起坐公車去陽明山。如果天氣不好，他們就去看電影。';document.getElementById('target').value='打算、如果⋯就⋯';prompt2();}
+function prompt2(){
+  if(!val('text')){toast('請先貼上課文');return;}
+  document.getElementById('out2').textContent=`你是一位華語文教師。請根據以下課文，設計一個「資訊差（Information Gap）」兩人口語活動。
+
+【課文】
+${val('text')}
+
+【學習者程度】${val('lv')}
+【活動形式】${val('form')}
+${val('target')?`【必須練習的生詞／語法】${val('target')}\n`:''}
+【要求】
+1. 活動情境要從課文延伸，但要加入新的資訊，讓學生不能只照念課文
+2. 產出「A 卷」和「B 卷」兩張工作單：兩張的資訊必須完全互補，A 缺的 B 有、B 缺的 A 有，數量大致相等
+3. 每張工作單包含：任務說明（${val('lv')}以內的中文）、資訊表格或材料、學生需要提問的問題清單、可用句型提示
+4. 問答必須自然用到上面列出的生詞或語法
+5. 另附「教師版」：完整答案、活動步驟（含時間分配）、延伸活動 1 個
+6. 用表格呈現，排版要適合直接列印`;
+}
+</script></body></html>

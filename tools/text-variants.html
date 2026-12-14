@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>課文分層閱讀材料生成器</title><link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdn.jsdelivr.net/npm/pinyin-pro@3/dist/index.js"></script>
+<style>
+.ws{background:#fff;border:4px solid var(--line);padding:20px 24px;margin-top:22px;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.ws h2{border-left:6px solid var(--accent);padding-left:10px;font-size:1.15rem;margin:24px 0 10px;font-weight:700;color:var(--ink)}
+.ws h2:first-of-type{margin-top:4px}
+.ws .ruby{font-size:1.5rem;line-height:3}
+.ws rt{font-size:.55em;color:#3b5dc9}
+.ws .txt{font-size:1.2rem;line-height:2.4}
+.ws .blank{color:var(--accent);white-space:nowrap}
+.ws .bank{border:2px dashed var(--accent);padding:8px 12px;margin-bottom:10px;font-size:1.1rem}
+.ws .sents{list-style:none;padding:0;font-size:1.15rem;line-height:2}
+.ws .ans{background:var(--soft);padding:6px 16px;margin-top:24px}
+.chips label{margin-right:16px}
+@media print{.ws{border:none;padding:0;margin:0}.ws .ans{page-break-before:always}}
+</style></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 07｜課文分層閱讀材料生成器（自創 B）</h1></header>
+<main>
+<div class="howto"><b>解決的教學問題：</b>同一班學生程度落差大，程度較弱的學生需要標音輔助，程度較好的學生需要更有挑戰的練習；手動做標音版、挖空版、重組題，一篇課文常要花半小時以上。<br>
+使用方式：貼上課文 → 選擇標音與版本 → 一鍵產出可列印的分層材料與答案卷。</div>
+<div class="grid no-print">
+<div class="card">
+  <label>課文</label><textarea id="text" style="min-height:190px" placeholder="在這裡貼上課文⋯"></textarea>
+  <div class="btns"><button class="primary" id="gen">產生材料</button><button id="demo">載入示例</button></div>
+</div>
+<div class="card">
+  <label>標音系統</label>
+  <div class="chips"><label><input type="radio" name="phon" value="py" checked>漢語拼音</label><label><input type="radio" name="phon" value="zy">注音符號</label></div>
+  <label>要產生的版本</label>
+  <div class="chips">
+    <label><input type="checkbox" name="ver" value="ruby" checked>標音對照版</label>
+    <label><input type="checkbox" name="ver" value="cloze" checked>挖空版</label>
+    <label><input type="checkbox" name="ver" value="order" checked>句序重組版</label>
+  </div>
+  <label>挖空詞</label>
+  <div class="chips"><label><input type="radio" name="mode" value="auto" checked>自動挑選</label><label><input type="radio" name="mode" value="manual">自己指定</label></div>
+  <div id="autoBox" class="row"><div><label>挖空數量</label><input type="number" id="n" value="6" min="2" max="20"></div>
+    <div style="align-self:end"><button id="reroll">換一組詞</button></div></div>
+  <div id="manBox" style="display:none"><label>挖空的詞 <span class="hint">用頓號分隔，通常是本課生詞</span></label><input type="text" id="targets"></div>
+</div>
+</div>
+<div id="result"></div>
+<div class="btns no-print" id="acts" style="display:none"><button class="primary" onclick="window.print()">列印／存成 PDF</button><button id="dl">下載 HTML</button></div>
+<p class="hint no-print">標音由 pinyin-pro 自動產生，多音字可能有誤，列印前請快速檢查。</p>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+{
+const SAMPLE='小明這個週末打算去爬山。他星期六早上七點要跟朋友在捷運站見面，然後一起坐公車去陽明山。如果天氣不好，他們就去看電影。聽說山上的風景很美，而且空氣也很新鮮，所以小明非常期待。';
+const isHan=s=>/[\u4e00-\u9fff]/.test(s);
+let seed=1;
+const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+
+// ---- 拼音 → 注音 ----
+const INI={b:'ㄅ',p:'ㄆ',m:'ㄇ',f:'ㄈ',d:'ㄉ',t:'ㄊ',n:'ㄋ',l:'ㄌ',g:'ㄍ',k:'ㄎ',h:'ㄏ',j:'ㄐ',q:'ㄑ',x:'ㄒ',zh:'ㄓ',ch:'ㄔ',sh:'ㄕ',r:'ㄖ',z:'ㄗ',c:'ㄘ',s:'ㄙ'};
+const FIN={a:'ㄚ',o:'ㄛ',e:'ㄜ',ai:'ㄞ',ei:'ㄟ',ao:'ㄠ',ou:'ㄡ',an:'ㄢ',en:'ㄣ',ang:'ㄤ',eng:'ㄥ',er:'ㄦ',ong:'ㄨㄥ',
+ i:'ㄧ',ia:'ㄧㄚ',ie:'ㄧㄝ',iao:'ㄧㄠ',iu:'ㄧㄡ',iou:'ㄧㄡ',ian:'ㄧㄢ',in:'ㄧㄣ',iang:'ㄧㄤ',ing:'ㄧㄥ',iong:'ㄩㄥ',
+ u:'ㄨ',ua:'ㄨㄚ',uo:'ㄨㄛ',uai:'ㄨㄞ',ui:'ㄨㄟ',uei:'ㄨㄟ',uan:'ㄨㄢ',un:'ㄨㄣ',uen:'ㄨㄣ',uang:'ㄨㄤ',ueng:'ㄨㄥ',
+ 'ü':'ㄩ','üe':'ㄩㄝ','üan':'ㄩㄢ','ün':'ㄩㄣ',ê:'ㄝ'};
+const TONE={1:'',2:'ˊ',3:'ˇ',4:'ˋ'};
+function zhuyin(p){
+  const m=p.match(/^([a-zü:v]+)([0-5]?)$/i);if(!m)return p;
+  let s=m[1].toLowerCase().replace(/v|u:/g,'ü');const t=m[2]||'0';
+  if(/^(zh|ch|sh|r|z|c|s)i$/.test(s))return INI[s.slice(0,-1)]+(TONE[t]??'')+(t==='0'||t==='5'?'˙':'');
+  if(s[0]==='y'){s=s.startsWith('yu')?'ü'+s.slice(2):s.startsWith('yi')?'i'+s.slice(2):'i'+s.slice(1);if(s==='iou')s='iu';}
+  else if(s[0]==='w'){s=s.startsWith('wu')?'u'+s.slice(2):'u'+s.slice(1);}
+  let ini='';const im=s.match(/^(zh|ch|sh|[bpmfdtnlgkhjqxrzcs])/);
+  if(im){ini=im[1];s=s.slice(ini.length);if('jqx'.includes(ini)&&s[0]==='u')s='ü'+s.slice(1);}
+  const z=(INI[ini]||'')+(FIN[s]??s);
+  return (t==='0'||t==='5')?'˙'+z:z+TONE[t];
+}
+
+function ruby(text,zy){
+  if(typeof pinyinPro==='undefined')return esc(text);
+  const arr=pinyinPro.pinyin(text,{type:'all',toneType:zy?'num':'symbol',toneSandhi:false});
+  return arr.map(o=>o.isZh?`<ruby>${esc(o.origin)}<rt>${zy?zhuyin(o.pinyin):o.pinyin}</rt></ruby>`:esc(o.origin).replace(/\n/g,'<br>')).join('');
+}
+function words(text){
+  if(!(window.Intl&&Intl.Segmenter))return [];
+  return [...new Intl.Segmenter('zh-Hant',{granularity:'word'}).segment(text)].filter(s=>s.isWordLike&&s.segment.length>=2&&isHan(s.segment)).map(s=>s.segment);
+}
+function autoTargets(text,n){
+  const ws=[...new Set(words(text))];
+  // 排除代詞與連接詞等功能詞，其餘詞語都可以挖空
+  const stop=new Set(['這個','那個','我們','你們','他們','她們','什麼','怎麼','因為','所以','但是','而且','如果','然後','可是']);
+  return shuffle(ws.filter(w=>!stop.has(w))).slice(0,n);
+}
+function sentences(text){return (text.match(/[^。！？!?\n]+[。！？!?]?/g)||[]).map(s=>s.trim()).filter(Boolean);}
+
+let lastHTML='';
+function gen(){
+  const text=val('text');if(!text){toast('請先貼上課文');return;}
+  const vers=checked('ver');if(!vers.length){toast('請至少選一個版本');return;}
+  const zy=checked('phon')[0]==='zy';
+  const targets=checked('mode')[0]==='manual'?splitItems(val('targets')):autoTargets(text,+val('n')||6);
+  let body='',ans='';
+  if(vers.includes('ruby')) body+=`<h2>標音對照版（輔助閱讀）</h2><div class="ruby">${ruby(text,zy)}</div>`;
+  if(vers.includes('cloze')){
+    const list=[];
+    let html=esc(text).replace(/\n/g,'<br>');
+    if(targets.length){
+      const re=new RegExp([...targets].sort((a,b)=>b.length-a.length).map(w=>esc(w).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
+      html=html.replace(re,m=>{list.push(m);return `<span class="blank">（${list.length}）＿＿＿＿</span>`;});
+    }
+    body+=`<h2>挖空版（選詞填空）</h2><div class="bank">詞庫：${shuffle([...new Set(list)]).join('　')||'（沒有找到挖空詞）'}</div><div class="txt">${html}</div>`;
+    ans+=`<h3>挖空版</h3><ol>${list.map(a=>`<li>${a}</li>`).join('')}</ol>`;
+  }
+  if(vers.includes('order')){
+    const ss=sentences(text),L='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    let sh=shuffle(ss);if(ss.length>1&&sh.join()===ss.join())sh=ss.slice(1).concat(ss[0]);
+    body+=`<h2>句序重組版（排出正確順序）</h2><ul class="sents">${sh.map((s,i)=>`<li><b>${L[i]}.</b> ${esc(s)}</li>`).join('')}</ul><p>正確順序：＿＿＿＿＿＿＿＿＿＿＿＿</p>`;
+    ans+=`<h3>句序重組版</h3><p>${ss.map(s=>L[sh.indexOf(s)]).join(' → ')}</p>`;
+  }
+  const full=`<p>姓名：＿＿＿＿＿＿　日期：＿＿＿＿＿＿</p>${body}${ans?`<div class="ans"><h2>答案卷（教師用）</h2>${ans}</div>`:''}`;
+  document.getElementById('result').innerHTML=`<div class="ws">${full}</div>`;
+  document.getElementById('acts').style.display='';
+  const css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n');
+  lastHTML=`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>課文分層閱讀材料</title><style>${css}</style></head><body style="background:#fff"><div class="ws" style="max-width:800px;margin:30px auto;border:none">${full}</div></body></html>`;
+}
+document.getElementById('gen').addEventListener('click',gen);
+document.getElementById('demo').addEventListener('click',()=>{document.getElementById('text').value=SAMPLE;gen();});
+document.getElementById('reroll').addEventListener('click',()=>{seed=Math.floor(Math.random()*1e6)+1;if(val('text'))gen();});
+document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',()=>{
+  const man=checked('mode')[0]==='manual';document.getElementById('autoBox').style.display=man?'none':'';document.getElementById('manBox').style.display=man?'':'none';}));
+document.getElementById('dl').addEventListener('click',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastHTML],{type:'text/html'}));a.download='課文分層閱讀材料.html';a.click();});
+}
+</script>
+</body></html>

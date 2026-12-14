@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教材詞彙等級比對</title><link rel="stylesheet" href="../assets/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.metric{border:3px solid var(--line);background:#fff;padding:8px 12px}
+.metric b{display:block;font-size:1.6rem;font-weight:400;color:var(--accent)}
+.hl{font-size:1.3rem;line-height:2.5;background:#fff;border:3px solid var(--line);padding:10px 14px}
+.hl span{padding:1px 2px;margin:0 1px}
+.hl .over{outline:3px solid #b13e53}
+.hl .un{border-bottom:3px dashed #566c86}
+.bar{display:flex;align-items:center;gap:8px;margin:4px 0}
+.bar span:first-child{width:4.5em;flex:none}
+.bar i{display:block;height:18px;background:var(--accent-2);border:2px solid var(--line)}
+.lgd span{display:inline-block;padding:0 8px;margin:2px;border:2px solid var(--line);font-size:.85rem}
+.scroll{overflow-x:auto}
+#status{font-size:.9rem}
+</style></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 04｜教材詞彙等級比對</h1></header>
+<main>
+<div class="howto"><b>用途：</b>貼上課文，自動斷詞並對照國教院「臺灣華語文能力基準（TBCL）」詞語分級標準（1–7 級），找出超出學生程度的詞；也可以貼上學生已學過的詞，比對出課文中的新詞。<br>
+<b>詞表：</b>請到國教院網站下載 TBCL 詞語分級表（Excel 或 CSV），從下方上傳一次即可，瀏覽器會記住。</div>
+<div class="grid">
+<div class="card">
+  <h2>① 分級詞表</h2>
+  <label>上傳 TBCL 詞語分級表 <span class="hint">CSV 或 Excel，需有「詞語」與「等級」欄</span></label>
+  <input type="file" id="file" accept=".csv,.xlsx,.xls">
+  <div class="row" id="colpick" style="display:none">
+    <div><label>詞語欄位</label><select id="wcol"></select></div>
+    <div><label>等級欄位</label><select id="lcol"></select></div>
+  </div>
+  <div class="btns" id="colbtn" style="display:none"><button class="primary" id="useCols">使用這兩欄</button></div>
+  <p id="status" class="hint">尚未載入詞表。</p>
+  <h2 style="margin-top:18px">② 比對設定</h2>
+  <label>目標程度（TBCL 級別）<span class="hint">超過此級別的詞會被標為超綱</span></label>
+  <select id="target"><option value="1">第 1 級</option><option value="2" selected>第 2 級</option><option value="3">第 3 級</option><option value="4">第 4 級</option><option value="5">第 5 級</option><option value="6">第 6 級</option><option value="7">第 7 級</option></select>
+  <label>學生已學過的詞（選填）<span class="hint">例如前幾課的生詞，用來比對新詞</span></label>
+  <textarea id="learned" style="min-height:70px"></textarea>
+</div>
+<div class="card">
+  <h2>③ 課文</h2>
+  <textarea id="text" style="min-height:220px" placeholder="在這裡貼上課文⋯"></textarea>
+  <div class="btns"><button class="primary" id="run">開始比對</button><button id="demo">載入示例課文</button></div>
+</div>
+</div>
+<div id="out" style="margin-top:22px"></div>
+<p class="hint" style="margin-top:20px">官方資源：<a href="https://coct.naer.edu.tw/" target="_blank" rel="noopener">國教院 華語文語料庫與能力基準整合應用系統</a>｜<a href="https://coct.naer.edu.tw/sentedit/" target="_blank" rel="noopener">教材編輯輔助系統（可查替換詞）</a>｜<a href="https://coct.naer.edu.tw/download/tech_report/" target="_blank" rel="noopener">字詞表下載</a><br>
+斷詞由瀏覽器內建的中文斷詞功能完成，並依詞表合併詞語，結果僅供備課參考。</p>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+{
+const SAMPLE='小明這個週末打算去爬山。他星期六早上七點要跟朋友在捷運站見面，然後一起坐公車去陽明山。如果天氣不好，他們就去看電影。聽說山上的風景很美，而且空氣也很新鮮，所以小明非常期待。';
+const COLORS=['','#d8efe0','#b9e4c9','#e7f0c8','#fbecc0','#f9d8b5','#f5c0a8','#efa9a0'];
+const KEY='huayu-tbcl-lexicon';
+let LEX={}, rows=null;
+const isHan=s=>/[一-鿿]/.test(s);
+
+try{const s=localStorage.getItem(KEY);if(s){LEX=JSON.parse(s);status();}}catch(e){}
+function status(){const n=Object.keys(LEX).length;
+  document.getElementById('status').textContent=n?`已載入 ${n.toLocaleString()} 個詞。`:'尚未載入詞表。';}
+
+// ---- 讀取詞表 ----
+document.getElementById('file').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    if(/\.xlsx?$/i.test(f.name)){
+      if(typeof XLSX==='undefined'){toast('Excel 元件載入失敗，請改用 CSV');return;}
+      const wb=XLSX.read(await f.arrayBuffer());rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1});
+    }else{
+      const buf=await f.arrayBuffer();let txt=new TextDecoder('utf-8').decode(buf);
+      if(txt.includes('�'))txt=new TextDecoder('big5').decode(buf);
+      rows=txt.replace(/^﻿/,'').split(/\r?\n/).filter(Boolean).map(l=>l.split(/,|\t/));
+    }
+  }catch(err){toast('讀取失敗，請確認檔案格式');return;}
+  const head=rows[0].map(String);
+  const opt=head.map((h,i)=>`<option value="${i}">${esc(h)}</option>`).join('');
+  const w=document.getElementById('wcol'),l=document.getElementById('lcol');w.innerHTML=opt;l.innerHTML=opt;
+  const find=keys=>Math.max(0,head.findIndex(h=>keys.some(k=>h.includes(k))));
+  w.value=find(['詞語','詞彙','詞','word','Word']);l.value=find(['等級','級','level','Level']);
+  document.getElementById('colpick').style.display='';document.getElementById('colbtn').style.display='';
+  toast('請確認欄位後按「使用這兩欄」');
+});
+document.getElementById('useCols').addEventListener('click',()=>{
+  if(!rows)return;const wi=+val('wcol'),li=+val('lcol');LEX={};
+  rows.slice(1).forEach(r=>{
+    const m=String(r[li]??'').match(/\d+/);if(!m)return;const lv=+m[0];
+    String(r[wi]??'').split(/[／/()（）、,，\s]+/).filter(isHan).forEach(w=>{LEX[w]=Math.min(lv,LEX[w]??99);});
+  });
+  try{localStorage.setItem(KEY,JSON.stringify(LEX));}catch(e){}
+  status();toast('詞表已載入');
+});
+
+// ---- 斷詞：瀏覽器斷詞 + 依詞表合併／切分 ----
+function segment(text,dict){
+  let toks=[];
+  if(window.Intl&&Intl.Segmenter){toks=[...new Intl.Segmenter('zh-Hant',{granularity:'word'}).segment(text)].map(s=>s.segment);}
+  else toks=[...text];
+  const has=w=>w in dict;
+  // 合併：相鄰詞拼起來在詞表裡就合併（最長 4 段）
+  const merged=[];
+  for(let i=0;i<toks.length;){
+    let best=1;
+    for(let k=Math.min(4,toks.length-i);k>1;k--){const w=toks.slice(i,i+k).join('');if(isHan(w)&&has(w)){best=k;break;}}
+    merged.push(toks.slice(i,i+best).join(''));i+=best;
+  }
+  // 切分：不在詞表的長詞，用正向最長比對拆開
+  const out=[];
+  merged.forEach(t=>{
+    if(!isHan(t)||t.length<2||has(t)||!Object.keys(dict).length){out.push(t);return;}
+    const parts=[];let i=0,ok=true;
+    while(i<t.length){let k=Math.min(4,t.length-i);while(k>1&&!has(t.slice(i,i+k)))k--;const p=t.slice(i,i+k);if(k===1&&!has(p))ok=false;parts.push(p);i+=k;}
+    if(ok&&parts.length>1)out.push(...parts);else out.push(t);
+  });
+  return out;
+}
+
+function run(){
+  const text=val('text');if(!text){toast('請先貼上課文');return;}
+  const target=+val('target');
+  const learned=new Set(splitItems(val('learned')).concat(val('learned').split(/\s+/)).filter(isHan));
+  const dict={...LEX};learned.forEach(w=>{if(!(w in dict))dict[w]=undefined;});
+  const toks=segment(text,dict);
+  const words=new Map();
+  toks.filter(isHan).forEach(t=>{const o=words.get(t)||{w:t,n:0,lv:LEX[t]};o.n++;words.set(t,o);});
+  const list=[...words.values()];
+  const noLex=!Object.keys(LEX).length;
+  const isOver=o=>!noLex&&(o.lv===undefined||o.lv>target);
+  const over=list.filter(isOver).sort((a,b)=>(a.lv??99)-(b.lv??99));
+  const inRange=list.length-over.length;
+  const hl=toks.map(t=>{
+    if(!isHan(t))return esc(t).replace(/\n/g,'<br>');
+    const lv=LEX[t];
+    if(noLex)return `<span>${esc(t)}</span><span style="color:#c2c3c7">/</span>`;
+    if(lv===undefined)return `<span class="un" title="未收錄">${esc(t)}</span>`;
+    return `<span class="${lv>target?'over':''}" title="${lv} 級" style="background:${COLORS[lv]||'#eee'}">${esc(t)}</span>`;
+  }).join('');
+  const dist={};list.forEach(o=>{const k=o.lv===undefined?'未收錄':o.lv+' 級';dist[k]=(dist[k]||0)+1;});
+  const keys=[1,2,3,4,5,6,7].map(n=>n+' 級').concat('未收錄').filter(k=>dist[k]);
+  const maxD=Math.max(...Object.values(dist),1);
+  const lvTxt=o=>o.lv===undefined?(noLex?'—':'未收錄'):o.lv+' 級';
+  const newWords=learned.size?list.filter(o=>!learned.has(o.w)):[];
+  document.getElementById('out').innerHTML=`
+  <div class="card">
+    <h2>比對結果</h2>
+    ${noLex?'<p style="color:var(--accent)">尚未載入詞表，目前只顯示斷詞結果。請先上傳 TBCL 詞語分級表。</p>':''}
+    <div class="metrics">
+      <div class="metric">總詞次<b>${toks.filter(isHan).length}</b></div>
+      <div class="metric">不重複詞數<b>${list.length}</b></div>
+      <div class="metric">${target} 級以內<b>${noLex?'—':`${inRange}（${Math.round(inRange/list.length*100)}%）`}</b></div>
+      <div class="metric">超綱／未收錄<b>${noLex?'—':over.length}</b></div>
+    </div>
+    <h2>課文標示</h2>
+    ${noLex?'':`<p class="lgd">${[1,2,3,4,5,6,7].map(n=>`<span style="background:${COLORS[n]}">${n} 級</span>`).join('')}<span style="outline:3px solid #b13e53">超綱</span><span style="border-bottom:3px dashed #566c86">未收錄（多為專有名詞）</span></p>`}
+    <div class="hl">${hl}</div>
+  </div>
+  ${noLex?'':`<div class="grid" style="margin-top:22px">
+    <div class="card"><h2>等級分布</h2>${keys.map(k=>`<div class="bar"><span>${k}</span><i style="width:${dist[k]/maxD*70}%"></i><span>${dist[k]}</span></div>`).join('')}</div>
+    <div class="card"><h2>超出 ${target} 級的詞（建議列為生詞或替換）</h2>
+      ${over.length?`<div class="scroll"><table><tr><th>詞語</th><th>等級</th><th>次數</th></tr>${over.map(o=>`<tr><td>${esc(o.w)}</td><td>${lvTxt(o)}</td><td>${o.n}</td></tr>`).join('')}</table></div>`:'<p>沒有超綱詞，課文難度符合目標程度。</p>'}</div>
+  </div>`}
+  ${learned.size?`<div class="card" style="margin-top:22px"><h2>教材比對：課文中尚未學過的詞（${newWords.length} 個）</h2><p style="font-size:1.15rem">${newWords.map(o=>esc(o.w)).join('、')||'全部都學過了'}</p></div>`:''}
+  <div class="card" style="margin-top:22px"><h2>完整詞表</h2>
+    <div class="scroll"><table id="full"><tr><th>詞語</th><th>等級</th><th>次數</th>${learned.size?'<th>已學過</th>':''}</tr>
+    ${list.map(o=>`<tr><td>${esc(o.w)}</td><td>${lvTxt(o)}</td><td>${o.n}</td>${learned.size?`<td>${learned.has(o.w)?'✓':''}</td>`:''}</tr>`).join('')}</table></div>
+    <div class="btns"><button id="dl">下載詞表 CSV</button><button id="cp">複製詞表</button></div></div>`;
+  const csv='詞語,等級,次數\n'+list.map(o=>`${o.w},${lvTxt(o)},${o.n}`).join('\n');
+  document.getElementById('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='課文詞彙等級.csv';a.click();};
+  document.getElementById('cp').onclick=async()=>{try{await navigator.clipboard.writeText(csv.replace(/,/g,'\t'));toast('已複製，可直接貼到 Excel');}catch(e){toast('無法複製，請改用下載');}};
+}
+document.getElementById('run').addEventListener('click',run);
+document.getElementById('demo').addEventListener('click',()=>{document.getElementById('text').value=SAMPLE;run();});
+}
+</script>
+</body></html>

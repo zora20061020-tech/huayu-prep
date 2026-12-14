@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生詞示意圖／影片提示詞生成器</title><link rel="stylesheet" href="../assets/style.css">
+<style>.wt select{padding:4px}.wt td:first-child{font-weight:600;white-space:nowrap}</style></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 03｜生詞示意圖／影片提示詞生成器</h1></header>
+<main>
+<div class="howto">使用方式：輸入生詞 → 按「列出生詞」→ 為每個詞選擇類型（不確定可選「交給 AI 判斷」）→ 產生提示詞，貼到 ChatGPT、Gemini、Midjourney 或影片生成工具。<br>
+設計原則：<b>具體名詞</b>直接畫物件；<b>動作詞</b>畫正在進行的動作（影片更適合）；<b>抽象詞／虛詞</b>不能硬畫，要用「情境＋對比」呈現意義。</div>
+<div class="grid">
+<div class="card">
+  <label>生詞 <span class="hint">一行一個或用頓號分隔</span></label>
+  <textarea id="words" style="min-height:90px"></textarea>
+  <div class="btns" style="margin-top:8px"><button onclick="listWords()">列出生詞</button><button onclick="demo()">載入示例</button></div>
+  <div id="tbl" style="margin-top:12px"></div>
+  <div class="row">
+    <div><label>輸出類型</label><select id="media"><option value="img">靜態圖片</option><option value="vid">短影片（5–8 秒）</option></select></div>
+    <div><label>畫風</label><select id="style"><option>扁平向量插畫，色彩柔和</option><option>寫實照片風格</option><option>可愛卡通風格</option><option>簡筆線稿，適合印成學習單</option></select></div>
+  </div>
+  <div class="row">
+    <div><label>文化背景</label><select id="culture"><option>台灣日常生活場景</option><option>中國大陸日常生活場景</option><option>不限，國際化場景</option></select></div>
+    <div><label>畫面比例</label><select id="ratio"><option>16:9（簡報用）</option><option>1:1（字卡用）</option><option>9:16（手機直式）</option></select></div>
+  </div>
+  <div class="chips" style="margin-top:8px">
+    <label><input type="checkbox" id="notext" checked>畫面中不要出現任何文字</label>
+    <label><input type="checkbox" id="diverse" checked>人物外貌多元</label>
+  </div>
+  <div class="btns"><button class="primary" onclick="gen()">產生提示詞</button></div>
+</div>
+<div class="card"><h2>產出的提示詞</h2><pre class="out" id="out"></pre>
+<div class="btns"><button class="primary" onclick="copyText('out')">複製全部</button></div></div>
+</div></main>
+<script src="../assets/common.js"></script>
+<script>
+const TYPES={ai:'交給 AI 判斷',noun:'具體名詞／物件',verb:'動作／動詞',adj:'形容詞／狀態',abs:'抽象詞',func:'虛詞／連接詞／副詞'};
+function listWords(){
+  const ws=splitItems(val('words'));
+  if(!ws.length){toast('請先輸入生詞');return;}
+  const opts=Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+  document.getElementById('tbl').innerHTML='<table class="wt"><tr><th>生詞</th><th>類型</th><th>補充情境（選填）</th></tr>'+
+    ws.map((w,i)=>`<tr><td>${esc(w)}</td><td><select id="t${i}">${opts}</select></td><td><input type="text" id="c${i}" placeholder="如：在餐廳"></td></tr>`).join('')+'</table>';
+  document.getElementById('tbl').dataset.words=JSON.stringify(ws);
+}
+function demo(){
+  document.getElementById('words').value='蘋果、跑步、累、打算、雖然⋯但是⋯';
+  listWords();
+  ['noun','verb','adj','abs','func'].forEach((t,i)=>document.getElementById('t'+i).value=t);
+  document.getElementById('c2').value='下班後';
+  gen();
+}
+function strategy(t,w){
+  return {
+    noun:`畫面主體是「${w}」本身，置中、清楚、背景簡單；必要時放在它最常出現的生活場景中。`,
+    verb:`呈現人物「正在${w}」的瞬間，動作要明顯、不會被誤認為其他動作。`,
+    adj:`用「對比」呈現：同一畫面左右兩格，一邊明顯是「${w}」的狀態，另一邊是相反或一般狀態，讓學生自己推測意思。`,
+    abs:`「${w}」無法直接畫出，請設計一個生活情境（2–3 格連環畫）讓意義從情境中浮現，並說明你選的情境如何對應這個詞的意思。`,
+    func:`「${w}」是表示語意關係的詞，請用 2 格連環畫呈現它所連接的兩個事件之間的關係（例如轉折、條件、因果），畫面本身要能看出關係。`,
+    ai:`請先判斷「${w}」屬於具體名詞、動作、狀態、抽象詞或虛詞，再選擇最適合的視覺化策略（具體物直接畫；動作畫進行中；狀態用對比；抽象詞與虛詞用多格情境）。`
+  }[t];
+}
+function gen(){
+  let ws; try{ws=JSON.parse(document.getElementById('tbl').dataset.words||'[]');}catch(e){ws=[];}
+  if(!ws.length){listWords();try{ws=JSON.parse(document.getElementById('tbl').dataset.words||'[]');}catch(e){}}
+  if(!ws.length)return;
+  const media=val('media');
+  const common=[`畫風：${val('style')}`,`場景文化：${val('culture')}`,`比例：${val('ratio')}`,
+    document.getElementById('notext').checked?'畫面中不要出現任何中文、英文或其他文字（學生要看圖猜詞）':'',
+    document.getElementById('diverse').checked?'人物外貌、年齡、性別多元':''].filter(Boolean);
+  let out=`以下是華語課堂用的生詞${media==='img'?'示意圖':'示意短影片'}提示詞，每個生詞一段，可整段貼入 AI 生成工具，或逐段使用。\n\n【共同設定】\n${common.map(s=>'- '+s).join('\n')}\n`;
+  ws.forEach((w,i)=>{
+    const t=document.getElementById('t'+i)?.value||'ai';
+    const c=document.getElementById('c'+i)?.value.trim();
+    out+=`\n────────────\n#${i+1} 生詞：${w}\n視覺策略：${strategy(t,w)}\n${c?`情境：${c}\n`:''}`;
+    if(media==='vid') out+=`影片要求：長度 5–8 秒、單一鏡頭或兩個鏡頭，動作完整呈現一次，無旁白、無字幕；最後一秒停在最能代表「${w}」的畫面。\n`;
+    out+=`檢核：生成後請確認畫面不會讓學習者誤解成其他詞。\n`;
+  });
+  document.getElementById('out').textContent=out;
+}
+</script></body></html>

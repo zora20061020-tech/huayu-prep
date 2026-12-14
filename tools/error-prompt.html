@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>學生偏誤分析提示詞生成器</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 08｜學生偏誤分析提示詞生成器（自創 C）</h1></header>
+<main>
+<div class="howto"><b>解決的教學問題：</b>批改 L2 學生作文最花時間的不是改錯，而是「歸類偏誤、寫出學生看得懂的回饋、再設計補救練習」。<br>
+使用方式：貼上學生作文或口說逐字稿 → 勾選本課教學重點與想要的產出 → 複製提示詞給 AI。提示詞會要求 AI 依偏誤類型（遺漏、誤加、誤代、錯序）分類，並區分「本課重點」與「其他」錯誤。<br>
+<b>隱私提醒：</b>貼上前請刪除學生姓名等可辨識資訊。</div>
+<div class="grid">
+<div class="card">
+  <label>學生語料</label><textarea id="text" style="min-height:160px"></textarea>
+  <div class="row">
+    <div><label>學習者程度</label><select id="lv"><option>入門級 A1</option><option selected>基礎級 A2</option><option>進階級 B1</option><option>高階級 B2</option><option>流利級 C1</option></select></div>
+    <div><label>學習者母語</label><input type="text" id="l1" value="英語"></div>
+    <div><label>語料類型</label><select id="kind"><option>寫作</option><option>口說逐字稿</option></select></div>
+  </div>
+  <label>本課教學重點 <span class="hint">AI 會優先處理這些錯誤</span></label>
+  <input type="text" id="focus" placeholder="例：了、把字句、量詞">
+  <label>回饋語言</label><select id="fbl"><option>中文（控制在學生程度內）</option><option>學生母語</option><option>中文＋學生母語對照</option></select>
+  <label>需要的產出</label>
+  <div class="chips">
+    <label><input type="checkbox" name="o" value="table" checked>偏誤分析表</label>
+    <label><input type="checkbox" name="o" value="fixed" checked>修改後全文</label>
+    <label><input type="checkbox" name="o" value="fb" checked>給學生的鼓勵式回饋</label>
+    <label><input type="checkbox" name="o" value="drill" checked>針對性補救練習</label>
+    <label><input type="checkbox" name="o" value="teacher">教師教學建議</label>
+    <label><input type="checkbox" name="o" value="score">TOCFL 寫作評分參考</label>
+  </div>
+  <div class="btns"><button class="primary" onclick="gen()">產生提示詞</button><button onclick="demo()">載入示例</button></div>
+</div>
+<div class="card"><h2>產出的提示詞</h2><pre class="out" id="out"></pre>
+<div class="btns"><button class="primary" onclick="copyText('out')">複製提示詞</button></div></div>
+</div></main>
+<script src="../assets/common.js"></script>
+<script>
+function demo(){
+  document.getElementById('text').value='上個週末我去了爬山跟我的朋友。天氣很好，我們很高興。我們看見了很多樹和一個美麗山。下山以後我們吃飯在夜市，我吃了三碗的牛肉麵。我很累了但是很開心。';
+  document.getElementById('focus').value='了、量詞、詞序（時間地點在動詞前）';gen();
+}
+function gen(){
+  if(!val('text')){toast('請先貼上學生語料');return;}
+  const o=checked('o');
+  const m={table:`【偏誤分析表】欄位：原句｜偏誤類型（遺漏／誤加／誤代／錯序）｜語言層面（詞彙／語法／漢字／標點）｜正確說法｜簡短說明｜是否為本課重點`,
+    fixed:'【修改後全文】只改必要的錯誤，盡量保留學生原本的意思與用詞，修改處用 **粗體** 標示',
+    fb:`【給學生的回饋】先具體肯定 1–2 個寫得好的地方，再指出最重要的 2–3 個問題（不要一次列出所有錯誤），語氣鼓勵，用${val('fbl')}`,
+    drill:'【補救練習】針對最主要的 2 種偏誤，各出 3–5 題練習（如改錯、重組句子、填空），附答案',
+    teacher:`【教師建議】說明這些偏誤可能的成因（母語遷移、目的語規則過度類化、教學引起等），以及下次上課可以怎麼處理`,
+    score:'【評分參考】依 TOCFL 寫作評量常見面向（任務完成、內容組織、語言運用）給予等第參考與理由'};
+  document.getElementById('out').textContent=`你是一位具有偏誤分析專業的華語文教師。請分析下面這份${val('lv')}、母語為${val('l1')||'英語'}的學習者${val('kind')}。
+
+【學生語料】
+${val('text')}
+${val('focus')?`\n【本課教學重點】${val('focus')}\n請把與本課重點相關的偏誤列在最前面並特別說明；其他偏誤依嚴重程度（影響理解 > 不自然）排列。\n`:''}
+【分析原則】
+- 只把「確定錯誤」的地方算作偏誤；「可以接受但不夠道地」的說法另外標為「建議」，不要混在一起
+- 同一類偏誤重複出現時合併說明，並標註出現次數
+- 說明要具體指出規則，例如「時間詞要放在動詞前面」，不要只說「語法錯誤」
+${val('kind')==='口說逐字稿'?'- 這是口說語料：不要處理標點與錯字，重點放在詞彙、語法與語用\n':''}
+【請依序輸出】
+${o.map(k=>m[k]).join('\n')}`;
+}
+</script></body></html>

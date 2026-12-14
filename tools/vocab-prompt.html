@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生詞簡報提示詞生成器</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 01｜生詞簡報提示詞生成器</h1></header>
+<main>
+<div class="howto">使用方式：貼上生詞（可附課文），選擇學習者條件 → 按「產生提示詞」→ 複製貼到 ChatGPT／Claude／Gamma 等 AI 工具，即可生成生詞教學簡報。按「載入示例」可快速試用。</div>
+<div class="grid">
+<div class="card">
+  <h2>1. 教學內容</h2>
+  <label>生詞 <span class="hint">一行一個，或用頓號、逗號分隔；可在詞後加「:詞性」</span></label>
+  <textarea id="words" placeholder="例：週末、打算、爬山、天氣預報"></textarea>
+  <label>課文或情境（選填）<span class="hint">提供後，例句會貼近課文情境</span></label>
+  <textarea id="context" style="min-height:80px"></textarea>
+
+  <h2 style="margin-top:18px">2. 學習者條件</h2>
+  <div class="row">
+    <div><label>程度（TOCFL）</label>
+      <select id="level">
+        <option>準備級（Novice）</option><option selected>入門級 A1</option><option>基礎級 A2</option>
+        <option>進階級 B1</option><option>高階級 B2</option><option>流利級 C1</option></select></div>
+    <div><label>學習者母語</label><input type="text" id="l1" value="英語"></div>
+  </div>
+  <div class="row">
+    <div><label>年齡層</label>
+      <select id="age"><option>成人</option><option>大學生</option><option>青少年</option><option>兒童</option></select></div>
+    <div><label>標音系統</label>
+      <select id="phon"><option>漢語拼音</option><option>注音符號</option><option>拼音＋注音</option></select></div>
+    <div><label>字體</label>
+      <select id="script"><option>繁體字</option><option>簡體字</option><option>繁簡並列</option></select></div>
+  </div>
+  <label>每個生詞要包含</label>
+  <div class="chips">
+    <label><input type="checkbox" name="parts" value="pron" checked>拼音／聲調</label>
+    <label><input type="checkbox" name="parts" value="pos" checked>詞性</label>
+    <label><input type="checkbox" name="parts" value="meaning" checked>母語翻譯</label>
+    <label><input type="checkbox" name="parts" value="colloc" checked>常用搭配</label>
+    <label><input type="checkbox" name="parts" value="examples" checked>由易到難例句</label>
+    <label><input type="checkbox" name="parts" value="errors" checked>常見偏誤</label>
+    <label><input type="checkbox" name="parts" value="image" checked>配圖建議</label>
+    <label><input type="checkbox" name="parts" value="char">漢字部件說明</label>
+  </div>
+  <label>結尾活動</label>
+  <div class="chips">
+    <label><input type="checkbox" name="act" value="check" checked>理解檢核題</label>
+    <label><input type="checkbox" name="act" value="game" checked>課堂小遊戲</label>
+    <label><input type="checkbox" name="act" value="talk">口語任務</label>
+  </div>
+  <div class="row"><div><label>授課時間（分鐘）</label><input type="number" id="mins" value="30"></div>
+  <div><label>輸出格式</label><select id="fmt"><option>逐頁簡報大綱（每頁標題＋內容＋講者備註）</option><option>Marp Markdown 簡報</option><option>Google Slides 可貼上的大綱</option></select></div></div>
+  <div class="btns"><button class="primary" onclick="gen()">產生提示詞</button><button onclick="demo()">載入示例</button></div>
+</div>
+<div class="card">
+  <h2>產出的提示詞</h2>
+  <pre class="out" id="out"></pre>
+  <div class="btns"><button class="primary" onclick="copyText('out')">複製提示詞</button></div>
+</div>
+</div>
+</main>
+<script src="../assets/common.js"></script>
+<script>
+function demo(){
+  document.getElementById('words').value='週末\n打算\n爬山\n天氣預報\n如果';
+  document.getElementById('context').value='A：這個週末你打算做什麼？\nB：如果天氣好，我想跟朋友去爬山。\nA：你看天氣預報了嗎？';
+  gen();
+}
+function gen(){
+  const words=splitItems(val('words'));
+  if(!words.length){toast('請先輸入生詞');return;}
+  const parts=checked('parts'), acts=checked('act');
+  const level=val('level'), l1=val('l1')||'英語', mins=val('mins')||'30';
+  const map={pron:`${val('phon')}，並標出聲調；若有變調（如「一」「不」、三聲連讀）請另外說明`,
+    pos:'詞性（名詞、動詞、副詞⋯）',meaning:`${l1}翻譯；若與${l1}對應詞用法有差異，簡要提醒`,
+    colloc:'2–3 個高頻搭配（如：動詞＋賓語、量詞搭配）',
+    examples:`3 個例句，由易到難；例句只能使用${level}以內的詞彙，生詞以外的難詞請替換`,
+    errors:`${l1}母語者常見的使用偏誤 1 個，並以 ✗／✓ 對照`,
+    image:'一句話描述適合放在該頁的示意圖畫面（不要出現文字）',
+    char:'漢字部件拆解與記憶提示'};
+  const actMap={check:'理解檢核：5 題選擇或配對題，附答案',
+    game:`一個 5 分鐘以內、適合${val('age')}的課堂小遊戲，寫明玩法步驟`,
+    talk:'一個兩人一組的口語任務，必須用到至少 3 個本課生詞'};
+  let p=`你是一位專業的華語文教師，熟悉 TOCFL 等級與第二語言習得原則。請幫我製作一份「生詞教學簡報」。
+
+【教學對象】
+- 程度：${level}
+- 母語：${l1}
+- 年齡層：${val('age')}
+- 字體：${val('script')}；標音：${val('phon')}
+- 授課時間：約 ${mins} 分鐘
+
+【本課生詞】（共 ${words.length} 個）
+${words.map((w,i)=>`${i+1}. ${w}`).join('\n')}
+`;
+  if(val('context')) p+=`\n【課文／情境】\n${val('context')}\n`;
+  p+=`
+【簡報結構】
+1. 封面：本課主題
+2. 暖身：用 1 個與學習者生活相關的問題引出主題
+3. 生詞頁：每個生詞一頁，包含：
+${parts.map(k=>'   - '+map[k]).join('\n')}
+4. 生詞總複習：一頁列出所有生詞（只放漢字，讓學生自己唸出拼音）
+${acts.map((k,i)=>`${5+i}. ${actMap[k]}`).join('\n')}
+
+【教學原則（請務必遵守）】
+- 解釋語言控制在學習者程度內，能用圖像、動作或例句說明的，就不要只給翻譯
+- 例句要自然、貼近真實生活，避免教科書腔
+- 生詞的呈現順序請依「先具體、後抽象；先高頻、後低頻」重新排列，並說明你的排序理由
+- 每頁文字精簡，詳細說明放在「講者備註」
+
+【輸出格式】
+${val('fmt')}`;
+  document.getElementById('out').textContent=p;
+}
+</script>
+</body></html>

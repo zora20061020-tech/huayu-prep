@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>語法點簡報提示詞生成器</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<header class="top"><a href="../index.html">← 返回首頁</a><h1>TOOL 02｜語法點簡報提示詞生成器</h1></header>
+<main>
+<div class="howto">使用方式：輸入語法點（可一次多個）與課文例句 → 選擇教學法與學習者條件 → 產生提示詞並複製到 AI 工具。設計依據「形式（Form）－意義（Meaning）－用法（Use）」三面向。</div>
+<div class="grid">
+<div class="card">
+  <h2>1. 語法點</h2>
+  <label>語法點 <span class="hint">一行一個，可寫結構，如「S + 把 + O + V + 了」</span></label>
+  <textarea id="gp" placeholder="例：如果⋯就⋯"></textarea>
+  <label>課文中的例句（選填）<span class="hint">讓 AI 從課文出發導入</span></label>
+  <textarea id="ctx" style="min-height:80px"></textarea>
+  <h2 style="margin-top:18px">2. 教學設定</h2>
+  <div class="row">
+    <div><label>程度（TOCFL）</label>
+      <select id="level"><option>準備級（Novice）</option><option>入門級 A1</option><option selected>基礎級 A2</option>
+      <option>進階級 B1</option><option>高階級 B2</option><option>流利級 C1</option></select></div>
+    <div><label>學習者母語</label><input type="text" id="l1" value="英語"></div>
+  </div>
+  <div class="row">
+    <div><label>導入方式</label>
+      <select id="approach">
+        <option value="ind">歸納法：先給例句，讓學生自己發現規則</option>
+        <option value="ded">演繹法：先說明規則，再給例句</option>
+        <option value="task">任務型：從溝通任務中自然帶出</option></select></div>
+    <div><label>授課時間（分鐘）</label><input type="number" id="mins" value="40"></div>
+  </div>
+  <label>需要包含</label>
+  <div class="chips">
+    <label><input type="checkbox" name="parts" value="neg" checked>否定與疑問形式</label>
+    <label><input type="checkbox" name="parts" value="contrast" checked>易混淆語法對比</label>
+    <label><input type="checkbox" name="parts" value="err" checked>母語遷移偏誤</label>
+    <label><input type="checkbox" name="parts" value="drill" checked>機械→意義→溝通 三層操練</label>
+    <label><input type="checkbox" name="parts" value="visual" checked>結構圖示</label>
+    <label><input type="checkbox" name="parts" value="hw">回家作業</label>
+  </div>
+  <label>輸出格式</label>
+  <select id="fmt"><option>逐頁簡報大綱（每頁標題＋內容＋講者備註）</option><option>Marp Markdown 簡報</option><option>教案表格（時間／步驟／師生活動／教具）</option></select>
+  <div class="btns"><button class="primary" onclick="gen()">產生提示詞</button><button onclick="demo()">載入示例</button></div>
+</div>
+<div class="card"><h2>產出的提示詞</h2><pre class="out" id="out"></pre>
+<div class="btns"><button class="primary" onclick="copyText('out')">複製提示詞</button></div></div>
+</div></main>
+<script src="../assets/common.js"></script>
+<script>
+function demo(){
+  document.getElementById('gp').value='如果⋯就⋯';
+  document.getElementById('ctx').value='如果天氣好，我們就去爬山。\n如果你有空，就來我家吃飯吧。';
+  gen();
+}
+function gen(){
+  // 語法點本身可能含逗號，所以只用換行分隔
+  const gps=val('gp').split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!gps.length){toast('請先輸入語法點');return;}
+  const parts=checked('parts'); const l1=val('l1')||'英語'; const level=val('level');
+  const appr={ind:'歸納法：先呈現 3–4 個情境例句，用引導問題讓學生自己歸納出規則，再由教師整理',
+    ded:'演繹法：先以結構公式清楚說明規則，再提供例句與練習',
+    task:'任務型：先設計一個需要用到此語法的真實溝通任務，學生嘗試後再聚焦語法形式'}[val('approach')];
+  const m={neg:'否定句、疑問句的形式（若此語法不能否定或有限制，請說明）',
+    contrast:'與 1–2 個容易混淆的語法或詞語做對比（用表格呈現差異）',
+    err:`${l1}母語者常見偏誤 2–3 個，以 ✗／✓ 對照，並解釋偏誤原因`,
+    drill:'三層操練：(1) 機械式：替換、句型轉換；(2) 意義式：看圖或情境完成句子；(3) 溝通式：兩人或小組任務',
+    visual:'用一張結構圖或公式表示句型（如：S + ___ + V），並標出各成分位置',
+    hw:'回家作業 1 份（5–8 題），附參考答案'};
+  const p=`你是一位專業的華語文教師，熟悉 TOCFL 等級、對比分析與偏誤分析。請幫我製作「語法點教學簡報」。
+
+【教學對象】程度：${level}｜母語：${l1}｜授課時間：約 ${val('mins')||40} 分鐘
+
+【本課語法點】
+${gps.map((g,i)=>`${i+1}. ${g}`).join('\n')}
+${val('ctx')?`\n【課文例句】\n${val('ctx')}\n`:''}
+【教學法】${appr}
+
+【每個語法點請依「形式－意義－用法」說明】
+- 形式（Form）：結構公式、詞序、與其他成分的搭配限制
+- 意義（Meaning）：這個語法表達什麼語意功能
+- 用法（Use）：在什麼情境、對誰、用什麼語氣使用；口語或書面
+
+【還需要包含】
+${parts.map(k=>'- '+m[k]).join('\n')}
+
+【原則】
+- 所有例句與說明的詞彙控制在${level}以內；超出程度的詞請加註或替換
+- 例句要真實自然，主題貼近學習者生活
+- 每頁文字精簡，教師講解內容放在講者備註
+
+【輸出格式】${val('fmt')}`;
+  document.getElementById('out').textContent=p;
+}
+</script></body></html>
