@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
+/* 像素風共用樣式（配合「華語備課島」首頁） */
+:root{
+  --bg:#94b0c2; --card:#f4f4f4; --ink:#1a1c2c; --muted:#566c86;
+  --accent:#b13e53; --accent-2:#3b5dc9; --line:#1a1c2c; --soft:#ffeec9; --yellow:#ffcd75;
+}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"DotGothic16","Noto Sans TC","PingFang TC","Microsoft JhengHei",monospace;line-height:1.65;font-size:16px}
+a{color:var(--accent-2)}
+header.top{background:#1a1c2c;color:#fff;padding:12px 20px;display:flex;align-items:center;gap:16px;border-bottom:4px solid #000}
+header.top a{color:var(--yellow);text-decoration:none;font-size:.95rem}
+header.top h1{font-size:1.15rem;margin:0;font-weight:400}
+main{max-width:1080px;margin:0 auto;padding:22px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:4px solid var(--line);box-shadow:inset -4px -4px 0 #c2c3c7,6px 6px 0 #1a1c2c;padding:18px 20px}
+.card h2{font-size:1.1rem;margin:0 0 10px;font-weight:400;color:var(--accent)}
+label{display:block;font-size:.95rem;margin:12px 0 4px}
+.hint{color:var(--muted);font-size:.85rem}
+input[type=text],input[type=number],select,textarea{width:100%;padding:8px 10px;border:3px solid var(--line);border-radius:0;
+  font:inherit;font-size:16px;background:#fff;box-shadow:inset 3px 3px 0 #c2c3c7}
+input:focus,select:focus,textarea:focus{outline:3px solid var(--yellow);outline-offset:1px}
+textarea{min-height:120px;resize:vertical}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:140px}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;padding:8px 16px;min-height:44px;border:3px solid var(--line);border-radius:0;background:#fff;cursor:pointer;
+  box-shadow:inset -3px -3px 0 #c2c3c7,3px 3px 0 #1a1c2c}
+button:active{transform:translate(3px,3px);box-shadow:none}
+button.primary{background:var(--accent);color:#fff;box-shadow:inset -3px -3px 0 #73172d,3px 3px 0 #1a1c2c}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+pre.out{white-space:pre-wrap;background:var(--soft);border:3px solid var(--line);padding:14px;min-height:200px;
+  font-family:inherit;font-size:.95rem;margin:0}
+.chips label{display:inline-flex;align-items:center;gap:6px;margin:4px 12px 4px 0}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1c2c;color:var(--yellow);border:3px solid #000;
+  padding:8px 18px;opacity:0;transition:opacity .2s steps(2);pointer-events:none}
+.toast.show{opacity:1}
+table{border-collapse:collapse;width:100%}
+th,td{border:2px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--yellow);font-weight:400}
+.howto{background:#1a1c2c;color:#f4f4f4;border:4px solid #000;padding:10px 14px;font-size:.92rem;margin-bottom:20px}
+.howto b{color:var(--yellow);font-weight:400}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{
+  header.top,.no-print,.howto{display:none!important}
+  body{background:#fff;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}
+  main{padding:0;max-width:none}
+  .card{border:none;padding:0;box-shadow:none}
+  .page-break{page-break-after:always}
+}
