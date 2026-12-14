@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>華語備課島</title>
+<meta name="claude:search" content="華語備課島是一個復古像素風的闖關地圖網站，給華語教師備課使用。八個備課工具化身為兩座像素小島上的八個關卡，點選關卡即可使用生詞簡報、語法簡報、示意圖、資訊差工作單、聲調練習等工具。完成關卡可獲得經驗值、升級稱號並收集像素徽章，並有可開關的 8-bit 背景音樂與過關音效，風格類似紅白機角色扮演遊戲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#1a1c2c;--panel:light-dark(#f4f4f4,#262b44);--ink:light-dark(#1a1c2c,#f4f4f4);
+  --line:#1a1c2c;--red:#b13e53;--orange:#ef7d57;--yellow:#ffcd75;--green:#38b764;--dgreen:#257179;--blue:#41a6f6;--sea:#3b5dc9;--muted:light-dark(#566c86,#94b0c2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "DotGothic16","Noto Sans TC","Microsoft JhengHei",monospace;overflow-x:clip}
+.px{font-family:"Press Start 2P","DotGothic16",monospace}
+.box{background:var(--panel);border:4px solid var(--line);box-shadow:inset -4px -4px 0 light-dark(#c2c3c7,#1a1c2c),6px 6px 0 #000}
+button{font:inherit;cursor:pointer;color:inherit}
+button:focus-visible,a:focus-visible{outline:4px solid var(--yellow);outline-offset:2px}
+svg.pix{shape-rendering:crispEdges;image-rendering:pixelated}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hud{padding:14px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--bg);color:#f4f4f4}
+.hud h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:400;color:var(--yellow);text-shadow:4px 4px 0 var(--red)}
+.hud .sub{color:#94b0c2;font-size:15px;margin-top:4px}
+.player{margin-left:auto;display:flex;align-items:center;gap:12px;padding:8px 14px;color:var(--ink)}
+.ptitle{font-size:18px}
+.lv{font-size:11px;color:var(--red)}
+.xpbar{display:flex;gap:3px;margin:6px 0 4px}
+.xpbar i{width:14px;height:12px;background:light-dark(#c2c3c7,#333c57);border:2px solid var(--line)}
+.xpbar i.on{background:var(--yellow)}
+.xptext{font-size:13px;color:var(--muted)}
+.music{margin-left:auto;padding:8px 14px;min-height:44px;font-size:16px;color:var(--ink)}
+.music[aria-pressed=true]{background:var(--yellow);color:#1a1c2c}
+.hud .player{margin-left:0}
+</style>
+<header class="hud">
+  <div><h1>華語備課島</h1><div class="sub">八座關卡，一課教材，從生詞一路闖到課堂活動</div></div>
+  <button class="music box" id="music" aria-pressed="false">♪ 音樂：關</button>
+  <div class="player box">
+    <svg class="pix" id="face" width="48" height="48" viewBox="0 0 12 12" aria-hidden="true"></svg>
+    <div><div class="lv px" id="lv">LV 1</div><div class="ptitle" id="ptitle">見習老師</div>
+      <div class="xpbar" id="xpbar"></div><div class="xptext" id="xptext">0 XP</div></div>
+  </div>
+</header>
+
+<style>
+.mapwrap{background:var(--sea);position:relative;border-top:4px solid #000;border-bottom:4px solid #000}
+.mapwrap svg{display:block;width:100%;height:auto;max-height:74vh;margin:0 auto}
+.node{cursor:pointer}
+.node:focus{outline:none}
+.node:hover .blk,.node:focus-visible .blk{transform:translateY(-4px)}
+.blk{transition:transform .12s steps(2)}
+.node:focus-visible .sel{display:block}
+.sel{display:none}
+.nl{font-family:"DotGothic16",monospace;font-size:20px;fill:#f4f4f4;paint-order:stroke;stroke:#1a1c2c;stroke-width:5px}
+.wv{animation:wv 1.6s steps(2) infinite}
+@keyframes wv{50%{transform:translateX(8px)}}
+.hero{transition:transform .6s steps(6)}
+.hero g{animation:hop .8s steps(2) infinite}
+@keyframes hop{50%{transform:translateY(-4px)}}
+.legend{position:absolute;left:12px;bottom:10px;font-size:14px;padding:4px 10px}
+</style>
+<section class="mapwrap" aria-label="關卡地圖">
+  <svg class="pix" id="map" viewBox="0 0 1000 560" role="img" aria-label="像素風華語備課島地圖，共八個關卡"></svg>
+  <div class="legend box">▶ 點選關卡開始闖關</div>
+</section>
+
+<style>
+.below{padding:28px 18px 44px}
+.below .in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:820px){.below .in{grid-template-columns:minmax(0,1fr)}}
+.below h2{font-size:15px;margin:0 0 14px;line-height:1.3;color:var(--yellow);font-weight:400}
+.quests{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.q{text-align:left;padding:12px 14px;min-height:44px}
+.q:hover{transform:translate(-2px,-2px);box-shadow:inset -4px -4px 0 light-dark(#c2c3c7,#1a1c2c),8px 8px 0 #000}
+.q .top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);gap:8px}
+.q h3{margin:6px 0 4px;font-size:18px;font-weight:400}
+.q p{margin:0;font-size:14px;color:var(--muted)}
+.st{font-size:10px;padding:3px 6px;background:var(--yellow);color:#1a1c2c;border:2px solid var(--line)}
+.q.done .st{background:var(--green);color:#fff}
+.badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px}
+.bd{text-align:center;font-size:13px;color:var(--muted)}
+.bd svg{width:100%;max-width:64px;display:block;margin:0 auto 4px}
+.bd:not(.got) svg{filter:grayscale(1) brightness(.6);opacity:.5}
+.bd.got{color:var(--ink)}
+.reset{margin-top:16px;padding:8px 14px;min-height:44px;font-size:15px}
+.note{font-size:14px;color:#94b0c2;margin-top:14px}
+</style>
+<section class="below">
+  <div class="in">
+    <div><h2 class="px">QUEST LOG 任務清單</h2><div class="quests" id="quests"></div></div>
+    <div><h2 class="px">BADGES 徽章</h2><div class="badges box" id="badges"></div>
+      <button class="reset box" id="reset">重新開始冒險</button>
+      <p class="note">HTML 工具都在瀏覽器裡執行，不會上傳你輸入的教材。進度只存在這台裝置的瀏覽器中。</p></div>
+  </div>
+</section>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(26,28,44,.8);display:none;z-index:20;padding:14px}
+.modal.open{display:flex}
+.panel{flex:1;display:flex;flex-direction:column;overflow:hidden;max-width:1240px;margin:0 auto;padding:0}
+.pbar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:4px solid var(--line);background:var(--bg);color:#f4f4f4}
+.pbar h2{margin:0;font-size:20px;flex:1;font-weight:400}
+.pbar button{background:var(--red);color:#fff;border:4px solid #000;padding:6px 14px;min-height:44px;box-shadow:inset -3px -3px 0 #73172d}
+.panel iframe{flex:1;border:0;width:100%;background:#fff}
+.ext{padding:26px;max-width:640px}
+.ext h3{font-weight:400;font-size:22px;margin-top:0}
+.ext a{display:inline-block;background:var(--green);color:#fff;text-decoration:none;border:4px solid #000;padding:8px 16px;margin-top:6px;box-shadow:inset -3px -3px 0 #257179}
+.pop{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);background:var(--yellow);color:#1a1c2c;font-size:24px;
+  padding:14px 26px;border:4px solid #000;box-shadow:6px 6px 0 #000;opacity:0;pointer-events:none;z-index:30;transition:opacity .2s steps(2)}
+.pop.show{opacity:1}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <div class="panel box"><div class="pbar"><h2 id="mtitle"></h2><button id="close">回到地圖</button></div><div id="mbody" style="flex:1;display:flex;flex-direction:column"></div></div>
+</div>
+<div class="pop" id="pop"></div>
+
+<script>
+{
+
+// 關卡（c、r 為地圖格子座標，一格 20px）
+const Q=[
+ {id:'vocab',  n:1,ch:1,name:'生詞簡報',full:'生詞簡報提示詞生成器',  url:'tools/vocab-prompt.html',  c:6, r:21,desc:'輸入生詞與學習者程度，產出製作簡報的 AI 提示詞。',badge:'生詞獵人'},
+ {id:'grammar',n:2,ch:1,name:'語法簡報',full:'語法點簡報提示詞生成器',url:'tools/grammar-prompt.html',c:13,r:16,desc:'依形式、意義、用法三面向設計語法教學簡報。',badge:'語法工匠'},
+ {id:'visual', n:3,ch:1,name:'示意圖',  full:'生詞示意圖／影片提示詞', url:'tools/visual-prompt.html', c:7, r:10,desc:'具體詞直接畫，抽象詞用情境呈現。',badge:'圖像魔法師'},
+ {id:'level',  n:4,ch:1,name:'等級比對',full:'教材詞彙等級比對',       url:'tools/level-checker.html', c:16,r:6, desc:'對照 TBCL 分級標準，找出超綱詞與未學過的詞。',badge:'程度鑑定師'},
+ {id:'gap',    n:5,ch:1,name:'資訊差',  full:'Information Gap 工作單', url:'tools/info-gap.html',     c:22,r:14,desc:'自動拆出 A／B 兩張互補工作單。',badge:'活動設計師'},
+ {id:'tone',   n:6,ch:2,name:'聲調特訓',full:'聲調聽辨練習生成器',     url:'tools/tone-trainer.html', c:33,r:17,desc:'依聲調組合分類，產生可發音的聽辨測驗。',badge:'聲調大師'},
+ {id:'variant',n:7,ch:2,name:'分層閱讀',full:'課文分層閱讀材料生成器', url:'tools/text-variants.html', c:38,r:9, desc:'一篇課文產出標音、挖空、重組三種版本。',badge:'差異化達人'},
+ {id:'error',  n:8,ch:2,name:'偏誤診所',full:'學生偏誤分析提示詞',     url:'tools/error-prompt.html', c:44,r:17,desc:'依偏誤類型分類，附回饋與補救練習。',badge:'偏誤醫生'}
+];
+const LEVELS=[[0,'見習老師'],[200,'實習老師'],[450,'正式老師'],[700,'資深老師'],[900,'備課達人'],[1000,'華語大師']];
+const KEY='huayu-island-v1';
+let S={done:{},xp:0};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.done)S=s;}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---- 像素圖工具：用字串矩陣畫 sprite ----
+function sprite(rows,pal,x,y,s){
+  let o='';rows.forEach((row,j)=>[...row].forEach((ch,i)=>{if(pal[ch])o+=`<rect x="${x+i*s}" y="${y+j*s}" width="${s}" height="${s}" fill="${pal[ch]}"/>`;}));return o;
+}
+const HERO=["...hhhhh....","..hhhhhhh...","..hsssssh...","..sksssks...","..sssssss...","...sssss....","..rrrrrrr.bb",".srrrrrrrsbb","..rrrrrrr.bb","..bbb.bbb...","..dd...dd..."];
+const HPAL={h:'#3b2a20',s:'#f6cfa8',k:'#1a1c2c',r:'#b13e53',b:'#41a6f6',d:'#333c57'};
+const TREE=["..gg..",".gGgg.","gGgggg","gggggg",".gggg.","..tt..","..tt.."];
+const TPAL={g:'#257179',G:'#38b764',t:'#5d3a1a'};
+
+// ---- 地圖 ----
+const C=20,COLS=50,ROWS=28;
+const hash=(x,y)=>{let h=x*374761393+y*668265263;h=(h^(h>>13))*1274126177;return((h^(h>>16))>>>0)/4294967296;};
+function terrain(c,r){
+  const isl=[[13.5,14.5,12.5,11.5],[38.5,14.5,9,10]];
+  let best=9;
+  for(const [cx,cy,rx,ry] of isl){const d=Math.hypot((c-cx)/rx,(r-cy)/ry)+(hash(c,r)-.5)*.16;best=Math.min(best,d);}
+  return best<.86?'grass':best<1?'sand':best<1.18?'shallow':'sea';
+}
+function line(a,b){ // 格子直線
+  const pts=[];let x=a.c,y=a.r;const dx=Math.abs(b.c-x),dy=-Math.abs(b.r-y),sx=x<b.c?1:-1,sy=y<b.r?1:-1;let e=dx+dy;
+  for(;;){pts.push([x,y]);if(x===b.c&&y===b.r)break;const e2=2*e;if(e2>=dy){e+=dy;x+=sx;}if(e2<=dx){e+=dx;y+=sy;}}return pts;
+}
+function drawMap(){
+  const col={sea:'#3b5dc9',shallow:'#41a6f6',sand:'#ffcd75',grass:'#38b764'};
+  let tiles='';
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    const t=terrain(c,r);let f=col[t];
+    if(t==='grass'&&hash(c+7,r+3)<.18)f='#2fa85a';
+    tiles+=`<rect x="${c*C}" y="${r*C}" width="${C}" height="${C}" fill="${f}"/>`;
+    if(t==='grass'&&hash(c,r+11)<.08)tiles+=`<rect x="${c*C+6}" y="${r*C+8}" width="4" height="4" fill="#a7f070"/><rect x="${c*C+12}" y="${r*C+4}" width="4" height="4" fill="#a7f070"/>`;
+  }
+  // 路徑
+  let road='';
+  for(let i=0;i<Q.length-1;i++){
+    const bridge=Q[i].ch!==Q[i+1].ch;
+    line(Q[i],Q[i+1]).forEach(([c,r],k)=>{
+      const water=terrain(c,r)==='sea'||terrain(c,r)==='shallow';
+      if(water||bridge&&terrain(c,r)!=='grass') road+=`<rect x="${c*C}" y="${r*C+3}" width="${C}" height="${C-6}" fill="#8f563b"/><rect x="${c*C}" y="${r*C+3}" width="3" height="${C-6}" fill="#5d3a1a"/>`;
+      else if(k%2===0) road+=`<rect x="${c*C+5}" y="${r*C+5}" width="10" height="10" fill="#ffcd75"/>`;
+    });
+  }
+  // 樹
+  const trees=[[3,14],[10,22],[19,9],[4,6],[24,20],[11,4],[20,18],[34,22],[42,7],[46,13],[31,11],[40,22],[35,5]]
+    .map(([c,r])=>sprite(TREE,TPAL,c*C-2,r*C-8,4)).join('');
+  // 浪花
+  const waves=[[27,3],[2,26],[47,3],[27,25],[1,2],[48,25],[29,13]]
+    .map(([c,r],i)=>`<g class="wv" style="animation-delay:${i*.3}s"><rect x="${c*C}" y="${r*C}" width="12" height="4" fill="#73eff7"/><rect x="${c*C+12}" y="${r*C-4}" width="8" height="4" fill="#73eff7"/></g>`).join('');
+  // 關卡
+  const nodes=Q.map(q=>{
+    const d=S.done[q.id],x=q.c*C,y=q.r*C;
+    const top=d?'#38b764':'#ef7d57',side=d?'#257179':'#b13e53';
+    return `<g class="node" tabindex="0" role="button" aria-label="第${q.n}關 ${esc(q.full)}${d?'（已完成）':''}" data-id="${q.id}">
+      <rect class="sel" x="${x-26}" y="${y-30}" width="52" height="56" fill="none" stroke="#ffcd75" stroke-width="4"/>
+      <rect x="${x-20}" y="${y+12}" width="40" height="8" fill="#000" opacity=".25"/>
+      <g class="blk"><rect x="${x-20}" y="${y-20}" width="40" height="36" fill="#1a1c2c"/>
+      <rect x="${x-16}" y="${y-16}" width="32" height="24" fill="${top}"/><rect x="${x-16}" y="${y+8}" width="32" height="4" fill="${side}"/>
+      <rect x="${x-16}" y="${y-16}" width="32" height="4" fill="#fff" opacity=".35"/>
+      ${d?sprite(["......k",".....k.","k...k..",".k.k...","..k...."],{k:'#fff'},x-14,y-14,4)
+         :`<text x="${x}" y="${y+5}" text-anchor="middle" font-family="'Press Start 2P',monospace" font-size="16" fill="#fff">${q.n}</text>`}</g>
+      <text class="nl" x="${x}" y="${y+44}" text-anchor="middle">${esc(q.name)}</text></g>`;}).join('');
+  const all=Object.keys(S.done).length===Q.length;
+  const flag=sprite(["p....","pyyy.","pyyyy","pyyy.","p....","p....","p....","p...."],{p:'#5d3a1a',y:all?'#ffcd75':'#94b0c2'},46*C,19*C,6);
+  const next=Q.find(q=>!S.done[q.id])||Q[Q.length-1];
+  $('map').innerHTML=`<rect width="1000" height="560" fill="#3b5dc9"/>${tiles}${waves}${road}${trees}
+    <text class="nl" x="270" y="40" text-anchor="middle" style="font-size:24px">第一章 基礎備課島</text>
+    <text class="nl" x="770" y="62" text-anchor="middle" style="font-size:24px">第二章 創意工坊島</text>
+    ${flag}${nodes}
+    <g class="hero" style="transform:translate(${next.c*C-64}px,${next.r*C-56}px)" aria-hidden="true"><g>${sprite(HERO,HPAL,0,0,4)}</g></g>`;
+  $('map').querySelectorAll('.node').forEach(g=>{
+    g.addEventListener('click',()=>openQ(g.dataset.id));
+    g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openQ(g.dataset.id);}});
+  });
+}
+
+// ---- 徽章圖示（每個關卡一個像素圖案）----
+const ICONS={
+ vocab:["..kkkk..",".kwwwwk.","kwwkkwwk","kwkwwkwk","kwkkkkwk","kwkwwkwk",".kwwwwk.","..kkkk.."],
+ grammar:["......kk",".....kwk","....kwk.","...kwk..","..kwk...",".kkk....","kkk.....","kk......"],
+ visual:["kkkkkkkk","kwwwwwwk","kwwwwywk","kwkwwwwk","kkkkwwwk","kkkkkkwk","kwwwwwwk","kkkkkkkk"],
+ level:["......k.",".....kk.","....kkk.","...kkkk.","..kkkkk.",".kkkkkk.","kkkkkkk.","........"],
+ gap:["kkk..kkk","kwk..kwk","kkk..kkk","..kkkk..","..kkkk..","kkk..kkk","kwk..kwk","kkk..kkk"],
+ tone:["....kk..","...kwk..","..kwwk..","kkwwwk.k","kwwwwk.k","kkwwwk.k","..kwwk..","...kkk.."],
+ variant:["kkkkkk..","kwwwwk..","kwkkwkkk","kwwwwkwk","kwkkwkwk","kkkkkkwk","..kwwwwk","..kkkkkk"],
+ error:["...kk...","...kk...",".kkkkkk.",".kkkkkk.","...kk...","...kk...","........","...kk..."]
+};
+const BCOL=['#b13e53','#ef7d57','#ffcd75','#38b764','#41a6f6','#5d275d','#257179','#3b5dc9'];
+function badge(q,i){
+  const frame=["..mmmmmm..",".mccccccm.","mccccccccm","mccccccccm","mccccccccm","mccccccccm","mccccccccm","mccccccccm",".mccccccm.","..mmmmmm..","...r..r...","..rr..rr.."];
+  return sprite(frame,{m:'#1a1c2c',c:BCOL[i],r:'#b13e53'},0,0,6)+sprite(ICONS[q.id],{k:'#1a1c2c',w:'#f4f4f4',y:'#ffcd75'},6,6,6);
+}
+
+// ---- HUD、任務、徽章 ----
+function render(){
+  let lv=0;LEVELS.forEach(([x],i)=>{if(S.xp>=x)lv=i;});
+  const cur=LEVELS[lv][0],nxt=LEVELS[lv+1]?.[0];
+  $('lv').textContent='LV '+(lv+1);$('ptitle').textContent=LEVELS[lv][1];
+  const pct=nxt?(S.xp-cur)/(nxt-cur):1;
+  $('xpbar').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<Math.round(pct*10)?'on':''}"></i>`).join('');
+  $('xptext').textContent=nxt?`${S.xp} XP・再 ${nxt-S.xp} 升級`:`${S.xp} XP・最高等級`;
+  $('quests').innerHTML=Q.map(q=>`<button class="q box ${S.done[q.id]?'done':''}" data-id="${q.id}">
+    <div class="top"><span>STAGE ${q.n}${q.ext?'・Python':''}</span><span class="st px">${S.done[q.id]?'CLEAR':'+100XP'}</span></div>
+    <h3>${esc(q.full)}</h3><p>${esc(q.desc)}</p></button>`).join('');
+  $('quests').querySelectorAll('.q').forEach(b=>b.addEventListener('click',()=>openQ(b.dataset.id)));
+  $('badges').innerHTML=Q.map((q,i)=>`<div class="bd ${S.done[q.id]?'got':''}"><svg class="pix" viewBox="0 0 60 72" aria-hidden="true">${badge(q,i)}</svg>${esc(q.badge)}</div>`).join('');
+  $('face').innerHTML=sprite(HERO.slice(0,8).map(r=>r.slice(0,12)),HPAL,0,1,1);
+  drawMap();
+}
+
+// ---- 關卡視窗 ----
+let current=null,awarded=false;
+function openQ(id){
+  const q=Q.find(x=>x.id===id);current=q;awarded=false;
+  $('mtitle').textContent=`STAGE ${q.n}｜${q.full}`;
+  if(q.ext){
+    const ready=!q.url.includes('YOUR-');
+    $('mbody').innerHTML=`<div class="ext"><h3>▶ 這一關在 Python 小島上</h3>
+      <p>${esc(q.desc)} 這個工具部署在 Streamlit Cloud，會在新分頁開啟。用完回來按下「我完成了」即可領取經驗值。</p>
+      ${ready?`<a href="${esc(q.url)}" target="_blank" rel="noopener">前往工具</a>`:`<p><b>尚未設定網址。</b>部署到 Streamlit Cloud 後，請把 index.html 最下方的網址換成你的 App 網址。</p>`}
+      <p><button class="reset box" id="claim">我完成了，領取經驗值</button></p></div>`;
+    $('claim').addEventListener('click',()=>finish(q.id));
+  }else{
+    $('mbody').innerHTML=`<iframe src="${esc(q.url)}" title="${esc(q.full)}"></iframe>`;
+  }
+  $('modal').classList.add('open');$('close').focus();sfx('open');
+}
+function closeQ(){$('modal').classList.remove('open');$('mbody').innerHTML='';current=null;}
+$('close').addEventListener('click',closeQ);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current)closeQ();});
+
+function finish(id){
+  const q=Q.find(x=>x.id===id);if(!q)return;
+  if(S.done[id]){pop('再次完成 +10 XP');S.xp=Math.min(1000,S.xp+10);}
+  else{S.done[id]=true;const all=Object.keys(S.done).length===Q.length;S.xp=Math.min(1000,S.xp+100+(all?200:0));
+    pop(all?'★ 全破！+300 XP ★':`獲得徽章「${q.badge}」+100 XP`);}
+  sfx('clear');save();render();
+}
+let ph;function pop(t){const p=$('pop');p.textContent=t;p.classList.add('show');clearTimeout(ph);ph=setTimeout(()=>p.classList.remove('show'),1800);}
+
+// ---- 8-bit 配樂（Web Audio 即時合成，不需音檔）----
+let AC=null,musicOn=false,loopTimer=null,nextT=0,step=0;
+const N=n=>440*2**((n-69)/12); // MIDI 音高 → 頻率
+// 旋律（C 大調五聲音階，16 分音符一格；0 = 休止）
+const MEL=[72,0,76,79,81,0,79,76,74,0,72,74,76,0,0,0, 72,0,76,79,84,0,81,79,76,0,74,72,74,0,0,0,
+           79,0,81,84,81,0,79,76,79,0,76,74,72,0,74,76, 74,0,72,69,72,0,76,74,72,0,0,0,72,0,0,0];
+const BAS=[48,0,0,0,55,0,0,0,57,0,0,0,53,0,0,0, 48,0,0,0,55,0,0,0,53,0,0,0,55,0,0,0,
+           53,0,0,0,57,0,0,0,55,0,0,0,52,0,0,0, 50,0,0,0,55,0,0,0,48,0,0,0,48,0,0,0];
+const BEAT=0.14;
+function tone(freq,t,dur,type,vol){
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+0.02);
+}
+function noise(t){ // 小鼓
+  const b=AC.createBuffer(1,AC.sampleRate*0.05,AC.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=0.04;s.connect(g).connect(AC.destination);s.start(t);
+}
+function schedule(){
+  while(nextT<AC.currentTime+0.3){
+    const i=step%MEL.length;
+    if(MEL[i])tone(N(MEL[i]),nextT,BEAT*1.6,'square',0.045);
+    if(BAS[i])tone(N(BAS[i]),nextT,BEAT*3.5,'triangle',0.09);
+    if(i%8===4)noise(nextT);
+    nextT+=BEAT;step++;
+  }
+}
+function ensureAC(){
+  try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return true;}catch(e){return false;}
+}
+function setMusic(on){
+  if(on&&!ensureAC())return;
+  musicOn=on;$('music').setAttribute('aria-pressed',on);$('music').textContent=on?'♪ 音樂：開':'♪ 音樂：關';
+  clearInterval(loopTimer);
+  if(on){nextT=AC.currentTime+0.05;step=0;loopTimer=setInterval(schedule,100);}
+}
+$('music').addEventListener('click',()=>setMusic(!musicOn));
+function sfx(kind){ // 音效：開啟關卡、過關
+  if(!ensureAC())return;const t=AC.currentTime;
+  if(kind==='open'){tone(N(76),t,0.08,'square',0.06);tone(N(84),t+0.07,0.12,'square',0.06);}
+  else [72,76,79,84,79,84].forEach((n,i)=>tone(N(n),t+i*0.07,0.16,'square',0.07));
+}
+
+// 工具頁產生內容時會送出 quest-done 訊息
+window.addEventListener('message',e=>{
+  if(e.data&&e.data.type==='quest-done'&&current&&!current.ext&&!awarded){awarded=true;finish(current.id);}
+});
+$('reset').addEventListener('click',()=>{S={done:{},xp:0};save();render();});
+render();
+}
+</script>
+</body>
+</html>
