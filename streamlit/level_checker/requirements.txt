@@ -1,0 +1,5 @@
+streamlit>=1.45
+jieba
+pandas
+openpyxl
+opencc-python-reimplemented
